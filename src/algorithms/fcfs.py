@@ -10,25 +10,31 @@ from src.core.process import (
 
 
 def fcfs_schedule(processes: Sequence[Process]) -> SchedulingResult:
-    """
-    Simulate First Come First Served scheduling.
+    """Simulate non-preemptive First-Come, First-Served (FCFS) CPU scheduling.
 
-    Tie-breaking:
-    1. Earlier arrival time.
-    2. Original input order.
-    """
+    Tie-breaking rules:
+        1. Earlier arrival time (`arrival_time`).
+        2. Original input order (preserved by Python's stable sort).
 
+    Args:
+        processes: Sequence of `Process` objects to be scheduled.
+
+    Returns:
+        A `SchedulingResult` containing Gantt chart segments and computed
+        scheduling metrics for FCFS.
+
+    Raises:
+        ValueError: If `processes` is empty or contains invalid process data.
+    """
     items = validate_processes(processes)
 
-    ordered = sorted(
-        enumerate(items),
-        key=lambda item: (item[1].arrival_time, item[0]),
-    )
+    # Python's sorted() is guaranteed to be stable, preserving input order on ties.
+    ordered_processes = sorted(items, key=lambda process: process.arrival_time)
 
     segments: list[ScheduleSegment] = []
     current_time = 0
 
-    for _, process in ordered:
+    for process in ordered_processes:
         if current_time < process.arrival_time:
             segments.append(
                 ScheduleSegment(
@@ -49,7 +55,6 @@ def fcfs_schedule(processes: Sequence[Process]) -> SchedulingResult:
                 end_time=completion_time,
             )
         )
-
         current_time = completion_time
 
     return build_result("FCFS", items, segments)
