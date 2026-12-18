@@ -1,4 +1,5 @@
 ﻿from collections.abc import Sequence
+import heapq
 
 from src.core.metrics import build_result
 from src.core.process import (
@@ -13,33 +14,29 @@ def sjf_non_preemptive_schedule(
     processes: Sequence[Process],
 ) -> SchedulingResult:
     """
-    Simulate Shortest Job First Non-preemptive scheduling.
+    Simulate Shortest Job First Non-preemptive scheduling using a min-heap.
 
     Tie-breaking:
     1. Shorter burst time.
     2. Earlier arrival time.
     3. Original input order.
     """
-
     items = validate_processes(processes)
 
-    pending = list(enumerate(items))
+    indexed_items = sorted(
+        enumerate(items),
+        key=lambda item: (item[1].arrival_time, item[0]),
+    )
+
+    ready_heap: list[tuple[int, int, int, Process]] = []
     segments: list[ScheduleSegment] = []
     current_time = 0
+    cursor = 0
+    total = len(indexed_items)
 
-    while pending:
-        ready = [
-            item
-            for item in pending
-            if item[1].arrival_time <= current_time
-        ]
-
-        if not ready:
-            next_arrival = min(
-                process.arrival_time
-                for _, process in pending
-            )
-
+    while cursor < total or ready_heap:
+        if not ready_heap and indexed_items[cursor][1].arrival_time > current_time:
+            next_arrival = indexed_items[cursor][1].arrival_time
             segments.append(
                 ScheduleSegment(
                     pid=None,
@@ -47,23 +44,17 @@ def sjf_non_preemptive_schedule(
                     end_time=next_arrival,
                 )
             )
-
             current_time = next_arrival
 
-            ready = [
-                item
-                for item in pending
-                if item[1].arrival_time <= current_time
-            ]
+        while cursor < total and indexed_items[cursor][1].arrival_time <= current_time:
+            orig_idx, proc = indexed_items[cursor]
+            heapq.heappush(
+                ready_heap,
+                (proc.burst_time, proc.arrival_time, orig_idx, proc),
+            )
+            cursor += 1
 
-        selected_index, selected_process = min(
-            ready,
-            key=lambda item: (
-                item[1].burst_time,
-                item[1].arrival_time,
-                item[0],
-            ),
-        )
+        _, _, _, selected_process = heapq.heappop(ready_heap)
 
         start_time = current_time
         completion_time = start_time + selected_process.burst_time
@@ -77,11 +68,5 @@ def sjf_non_preemptive_schedule(
         )
 
         current_time = completion_time
-
-        pending = [
-            item
-            for item in pending
-            if item[0] != selected_index
-        ]
 
     return build_result("SJF Non-preemptive", items, segments)
