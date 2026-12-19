@@ -59,3 +59,42 @@ def test_sjf_handles_cpu_idle_time():
         (None, 0, 3),
         ("P1", 3, 5),
     ]
+
+
+def test_sjf_unsorted_arrivals_and_multiple_idle_gaps():
+    processes = [
+        Process("P2", 6, 2),
+        Process("P1", 2, 3),
+        Process("P3", 6, 1),
+    ]
+
+    result = sjf_non_preemptive_schedule(processes)
+
+    assert [
+        (segment.pid, segment.start_time, segment.end_time)
+        for segment in result.segments
+    ] == [
+        (None, 0, 2),
+        ("P1", 2, 5),
+        (None, 5, 6),
+        ("P3", 6, 7),
+        ("P2", 7, 9),
+    ]
+
+
+def test_sjf_same_arrival_and_burst_preserves_input_order():
+    processes = [
+        Process("P1", 0, 2),
+        Process("P2", 2, 4),
+        Process("P3", 2, 4),
+    ]
+
+    result = sjf_non_preemptive_schedule(processes)
+
+    scheduled_pids = [
+        segment.pid
+        for segment in result.segments
+        if segment.pid is not None
+    ]
+
+    assert scheduled_pids == ["P1", "P2", "P3"]
